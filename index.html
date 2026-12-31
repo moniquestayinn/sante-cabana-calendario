@@ -1,390 +1,168 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
+<head><script src="https://myhub.ia.br/canvas-vendor/tailwind.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Santê Cabana — Calendário de Reservas</title>
-<script src="https://cdn.tailwindcss.com"></script>
 <style>
-  :root {
-    --bg:#f2f7f4; --card:#ffffff; --text:#173b2e; --muted:#6b8a7d;
-    --border:#cfe3d9; --verde:#2d8c5c; --verde-escuro:#1e6b45;
-    --luz-verde:#e3f2e9; --ouro:#c99a2c; --luz-dourada:#fdf6e3;
-    --vermelho:#c0392b; --luz-vermelha:#fdecea; --azul:#1a73e8;
-    --luz-azul:#e8f0fe;
+  :root{
+    --bg:#f2f7f4;
+    --card:#ffffff;
+    --text:#173b2e;
+    --muted:#6b8a7d;
+    --border:#cfe3d9;
+    --green:#2d8c5c;
+    --green-dark:#1e6b45;
+    --green-light:#e3f2e9;
+    --gold:#c99a2c;
+    --gold-light:#fdf6e3;
+    --red:#c0392b;
+    --red-light:#fdecea;
+    --blue:#1a73e8;
+    --blue-light:#e8f0fe;
+    --pink:#e91e63;
+    --pink-light:#fce8f0;
+    --radius:14px;
   }
-  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; }
-  .dia-cell { min-height: 90px; }
-  .dia-hoje { background: var(--luz-dourada) !important; }
-  .reserva-bar { font-size: 11px; padding: 2px 6px; border-radius: 4px; margin: 1px 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .reserva-bar:hover { opacity: 0.8; }
-  .status-pago { background: var(--luz-verde); color: var(--verde-escuro); border-left: 3px solid var(--verde); }
-  .status-pendente { background: var(--luz-dourada); color: #8a6d1b; border-left: 3px solid var(--ouro); }
-  .status-cancelado { background: var(--luz-vermelha); color: var(--vermelho); border-left: 3px solid var(--vermelho); }
-  .modal-overlay { background: rgba(0,0,0,0.4); }
-  .btn-primary { background: var(--verde); color: white; }
-  .btn-primary:hover { background: var(--verde-escuro); }
-  .btn-outline { border: 1px solid var(--border); color: var(--text); }
-  .btn-outline:hover { background: var(--luz-verde); }
-  input, select, textarea { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; width: 100%; font-size: 14px; }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 2px var(--luz-verde); }
-  label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; display: block; }
-  .loading { opacity: 0.5; pointer-events: none; }
-</style>
-</head>
-<body class="min-h-screen">
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  button{font-family:inherit; cursor:pointer; color:inherit;}
+  input,select,textarea{font-family:inherit; font-size:16px;}
 
-<!-- HEADER -->
-<header class="bg-white border-b border-[var(--border)] px-6 py-4 flex items-center justify-between shadow-sm">
-  <div class="flex items-center gap-3">
-    <img src="canvas-asset:image.png" alt="Santê Cabana" class="h-10 w-10 rounded-full object-cover" onerror="this.style.display='none'">
-    <div>
-      <h1 class="text-xl font-bold text-[var(--verde-escuro)]">Santê Cabana</h1>
-      <p class="text-xs text-[var(--muted)]">Calendário de Reservas</p>
-    </div>
-  </div>
-  <button onclick="abrirModal()" class="btn-primary px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2">
-    <span>＋</span> Nova Reserva
-  </button>
-</header>
+  .app{max-width:820px; margin:0 auto; padding:0 12px 40px;}
 
-<!-- MAIN -->
-<main class="max-w-7xl mx-auto p-4 md:p-6">
+  .app-header{
+    position:sticky; top:0; z-index:20; background:var(--bg);
+    padding:14px 0 10px; border-bottom:1px solid var(--border);
+  }
+  .header-row{display:flex; align-items:center; gap:12px;}
+  .logo-wrap{width:56px; height:56px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg, var(--green), var(--green-dark)); border-radius:50%;
+    color:#fff; font-size:28px; font-weight:900;}
+  .brand{min-width:0;}
+  .brand h1{margin:0; font-size:17px; color:var(--green-dark); line-height:1.2;}
+  .brand .subtitle{margin:2px 0 0; font-size:12px; color:var(--muted);}
 
-  <!-- NAVEGAÇÃO DO MÊS -->
-  <div class="bg-white rounded-xl shadow-sm border border-[var(--border)] p-4 mb-4 flex items-center justify-between">
-    <button onclick="mudarMes(-1)" class="btn-outline px-3 py-2 rounded-lg text-sm font-semibold">◀ Anterior</button>
-    <h2 id="mesTitulo" class="text-lg font-bold capitalize"></h2>
-    <button onclick="mudarMes(1)" class="btn-outline px-3 py-2 rounded-lg text-sm font-semibold">Próximo ▶</button>
-  </div>
+  .btn{
+    border:none; border-radius:10px; padding:9px 14px; font-size:14px; font-weight:700;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    white-space:nowrap; transition:filter .15s;
+  }
+  .btn:active{filter:brightness(.92);}
+  .btn-primary{background:var(--gold); color:#fff;}
+  .btn-teal{background:var(--green); color:#fff;}
+  .btn-ghost{background:var(--green-light); color:var(--green-dark); border:1px solid var(--border);}
+  .btn-danger{background:var(--red-light); color:var(--red);}
+  .btn-small{padding:7px 10px; font-size:13px;}
 
-  <!-- CALENDÁRIO -->
-  <div class="bg-white rounded-xl shadow-sm border border-[var(--border)] overflow-hidden mb-6">
-    <div class="grid grid-cols-7 bg-[var(--verde-escuro)] text-white text-xs font-semibold">
-      <div class="p-2 text-center">Dom</div>
-      <div class="p-2 text-center">Seg</div>
-      <div class="p-2 text-center">Ter</div>
-      <div class="p-2 text-center">Qua</div>
-      <div class="p-2 text-center">Qui</div>
-      <div class="p-2 text-center">Sex</div>
-      <div class="p-2 text-center">Sáb</div>
-    </div>
-    <div id="calendarioGrid" class="grid grid-cols-7"></div>
-  </div>
+  .toolbar{display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap;}
+  .month-nav{display:flex; align-items:center; gap:4px; flex:1; min-width:180px;}
+  .month-nav button{background:var(--card); border:1px solid var(--border); border-radius:8px; width:36px; height:36px; font-size:18px; color:var(--green-dark); font-weight:800; line-height:1;}
+  .month-nav button:hover{background:var(--green-light);}
+  .month-label{min-width:150px; text-align:center; font-weight:800; font-size:15px; text-transform:capitalize; color:var(--green-dark);}
+  .toolbar-right{display:flex; gap:6px;}
 
-  <!-- LISTA DE RESERVAS -->
-  <div class="bg-white rounded-xl shadow-sm border border-[var(--border)] p-4">
-    <div class="flex items-center justify-between mb-3">
-      <h3 class="font-bold text-[var(--verde-escuro)]">📋 Reservas do Mês</h3>
-      <span id="totalReservas" class="text-sm text-[var(--muted)]">0 reservas</span>
-    </div>
-    <div id="listaReservas" class="space-y-2"></div>
-  </div>
+  .tabs{display:flex; background:var(--green-light); border-radius:10px; padding:3px; margin-top:10px;}
+  .tabs button{flex:1; border:none; background:transparent; padding:9px 4px; border-radius:8px; font-size:13px; font-weight:700; color:var(--muted);}
+  .tabs button.active{background:#fff; color:var(--green-dark); box-shadow:0 1px 4px rgba(0,0,0,.1);}
 
-</main>
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px;}
+  .stat{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center;}
+  .stat .num{font-size:18px; font-weight:800; color:var(--green-dark);}
+  .stat .lbl{font-size:11px; color:var(--muted); margin-top:2px;}
 
-<!-- MODAL NOVA/EDITAR RESERVA -->
-<div id="modalOverlay" class="modal-overlay fixed inset-0 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this)fecharModal()">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
-    <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
-      <h3 id="modalTitulo" class="font-bold text-lg text-[var(--verde-escuro)]">Nova Reserva</h3>
-      <button onclick="fecharModal()" class="text-2xl text-[var(--muted)] hover:text-[var(--vermelho)]">&times;</button>
-    </div>
-    <form id="formReserva" class="p-5 space-y-4" onsubmit="salvarReserva(event)">
-      <input type="hidden" id="reservaId">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label>Check-in *</label>
-          <input type="date" id="checkIn" required>
-        </div>
-        <div>
-          <label>Check-out *</label>
-          <input type="date" id="checkOut" required>
-        </div>
-      </div>
-      <div>
-        <label>Nome do Hóspede *</label>
-        <input type="text" id="guestName" placeholder="Ex: Maria Silva" required>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label>Hóspedes</label>
-          <input type="number" id="guests" min="1" value="2">
-        </div>
-        <div>
-          <label>Canal</label>
-          <select id="channel">
-            <option value="direto">Direto</option>
-            <option value="booking">Booking</option>
-            <option value="airbnb">Airbnb</option>
-            <option value="expedia">Expedia</option>
-            <option value="whatsapp">WhatsApp</option>
-            <option value="outro">Outro</option>
-          </select>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label>Total (R$)</label>
-          <input type="number" id="total" min="0" step="0.01" value="0">
-        </div>
-        <div>
-          <label>Status Pagamento</label>
-          <select id="payStatus">
-            <option value="pending">Pendente</option>
-            <option value="paid">Pago</option>
-            <option value="partial">Parcial</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label>Observações</label>
-        <textarea id="notes" rows="2" placeholder="Observações opcionais..."></textarea>
-      </div>
-      <div class="flex gap-3 pt-2">
-        <button type="button" id="btnExcluir" onclick="excluirReserva()" class="hidden btn-outline px-4 py-2 rounded-lg text-sm font-semibold text-[var(--vermelho)] border-[var(--vermelho)]">🗑 Excluir</button>
-        <button type="submit" class="btn-primary px-6 py-2 rounded-lg text-sm font-semibold ml-auto">💾 Salvar</button>
-      </div>
-    </form>
-  </div>
-</div>
+  .legend{display:flex; gap:6px; margin-top:12px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch;}
+  .chip{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:6px;
+    background:var(--card); border:1px solid var(--border); border-radius:999px;
+    padding:6px 11px; font-size:12.5px; font-weight:700; color:var(--text);
+  }
+  .chip-off{opacity:.4; text-decoration:line-through;}
+  .chip-dot{width:9px; height:9px; border-radius:50%;}
+  .chip-count{background:var(--green-light); border-radius:999px; padding:1px 7px; font-size:11px; color:var(--green-dark);}
 
-<!-- TOAST -->
-<div id="toast" class="fixed bottom-6 right-6 bg-[var(--verde-escuro)] text-white px-5 py-3 rounded-xl shadow-lg hidden z-50 text-sm font-medium"></div>
+  .weekdays{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px;}
+  .weekdays span{text-align:center; font-size:10.5px; font-weight:800; color:var(--green-dark); text-transform:uppercase; padding:4px 0;}
+  .calendar-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:4px;}
+  .cell{
+    min-height:62px; border-radius:10px; background:var(--card); border:1px solid var(--border);
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:5px; position:relative; font-size:14px; text-align:left; width:100%;
+  }
+  .cell.empty{background:transparent; border-color:transparent;}
+  .cell:hover{border-color:var(--gold);}
+  .cell.occupied{border-color:transparent;}
+  .cell.out-only{border:1.5px dashed var(--green-dark); background:var(--blue-light);}
+  .cell.selected{outline:2.5px solid var(--gold); outline-offset:-1px;}
+  .cell-top{display:flex; justify-content:space-between; align-items:flex-start; width:100%;}
+  .daynum{font-weight:800; line-height:1; font-size:14px;}
+  .daynum.today{background:var(--gold); color:#fff; border-radius:6px; padding:2px 5px;}
+  .markers{display:flex; gap:3px;}
+  .marker{font-size:8px; font-weight:900; letter-spacing:.3px; padding:1px 4px; border-radius:4px; color:#fff;}
+  .marker.in{background:var(--green-dark);}
+  .marker.out{background:var(--gold);}
+  .cell-bottom{display:flex; flex-direction:column; gap:2px; align-items:flex-start; min-width:0;}
+  .dots{display:flex; gap:3px; align-items:center;}
+  .dot{width:7px; height:7px; border-radius:50%; flex:0 0 auto;}
+  .dot-more{font-size:10px; color:var(--muted); font-weight:800;}
+  .cell-names{font-size:10px; font-weight:700; color:var(--green-dark); line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%;}
 
-<script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbw1UAXPdDYmC_k82jQ0HRBgUp997ip_onysl9GVogYI2p9Vo5JTXxtdoy3HosWt1pHcXQ/exec';
-
-let reservas = [];
-let dataAtual = new Date();
-let mesAtual = dataAtual.getMonth();
-let anoAtual = dataAtual.getFullYear();
-
-const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-
-function init() {
-  renderCalendario();
-  carregarReservas();
-}
-
-function renderCalendario() {
-  document.getElementById('mesTitulo').textContent = `${MESES[mesAtual]} ${anoAtual}`;
-  const grid = document.getElementById('calendarioGrid');
-  grid.innerHTML = '';
-
-  const primeiroDia = new Date(anoAtual, mesAtual, 1);
-  const ultimoDia = new Date(anoAtual, mesAtual + 1, 0);
-  const diaInicio = primeiroDia.getDay();
-  const diasNoMes = ultimoDia.getDate();
-  const hoje = new Date();
-
-  // Células vazias antes do dia 1
-  for (let i = 0; i < diaInicio; i++) {
-    const cell = document.createElement('div');
-    cell.className = 'dia-cell border border-[var(--border)] bg-gray-50';
-    grid.appendChild(cell);
+  @media(min-width:560px){
+    .cell{min-height:88px; padding:7px;}
+    .cell .daynum{font-size:16px;}
+    .cell-names{font-size:11px;}
   }
 
-  // Dias do mês
-  for (let dia = 1; dia <= diasNoMes; dia++) {
-    const cell = document.createElement('div');
-    const dataStr = `${anoAtual}-${String(mesAtual+1).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
-    const isHoje = hoje.getDate() === dia && hoje.getMonth() === mesAtual && hoje.getFullYear() === anoAtual;
-    cell.className = `dia-cell border border-[var(--border)] p-1 ${isHoje ? 'dia-hoje' : ''}`;
+  .list-view{margin-top:12px; display:flex; flex-direction:column; gap:8px;}
+  .search-input{width:100%; padding:11px 14px; border:1px solid var(--border); border-radius:10px; font-size:15px; background:var(--card); margin-top:12px;}
+  .list-item{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; text-align:left; width:100%; flex-wrap:wrap;}
+  .list-item:hover{border-color:var(--gold);}
+  .list-item .res-dot{margin-top:5px; width:10px; height:10px; border-radius:50%; flex:0 0 auto;}
+  .list-item .info{flex:1; min-width:0;}
+  .list-item .name{font-weight:800; font-size:15px; color:var(--green-dark);}
+  .list-item .meta{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .list-item.past{opacity:.55;}
 
-    const numDia = document.createElement('div');
-    numDia.className = 'text-xs font-bold text-[var(--muted)] mb-1';
-    numDia.textContent = dia;
-    cell.appendChild(numDia);
+  .pay-badge{font-size:10px; font-weight:900; text-transform:uppercase; padding:2px 8px; border-radius:6px; white-space:nowrap; display:inline-block; margin-top:4px;}
+  .pay-paid{background:var(--green-light); color:var(--green-dark);}
+  .pay-pending{background:var(--red-light); color:var(--red);}
+  .pay-partial{background:var(--gold-light); color:var(--gold);}
 
-    // Reservas que passam por este dia
-    const reservasDoDia = reservas.filter(r => {
-      if (!r.checkIn || !r.checkOut) return false;
-      return dataStr >= r.checkIn && dataStr <= r.checkOut;
-    });
-
-    reservasDoDia.forEach(r => {
-      const bar = document.createElement('div');
-      bar.className = `reserva-bar status-${r.payStatus === 'paid' ? 'pago' : r.payStatus === 'cancelado' ? 'cancelado' : 'pendente'}`;
-      bar.textContent = r.guestName || 'Reserva';
-      bar.title = `${r.guestName} | ${r.checkIn} → ${r.checkOut}`;
-      bar.onclick = () => editarReserva(r.id);
-      cell.appendChild(bar);
-    });
-
-    cell.onclick = (e) => {
-      if (e.target === cell || e.target === numDia) {
-        document.getElementById('checkIn').value = dataStr;
-        abrirModal();
-      }
-    };
-
-    grid.appendChild(cell);
+  .res-item{
+    width:100%; display:flex; gap:10px; align-items:flex-start; text-align:left;
+    background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:8px;
   }
-}
+  .res-item:hover{border-color:var(--gold); background:var(--gold-light);}
+  .res-dot{width:10px; height:10px; border-radius:50%; margin-top:5px; flex:0 0 auto;}
+  .res-info{flex:1; min-width:0;}
+  .res-top{display:flex; justify-content:space-between; gap:8px; align-items:baseline; flex-wrap:wrap;}
+  .res-name{font-weight:800; font-size:15px; color:var(--green-dark);}
+  .res-status{font-size:10px; font-weight:900; text-transform:uppercase; padding:2px 7px; border-radius:6px; white-space:nowrap;}
+  .res-status-in{background:var(--green-light); color:var(--green-dark);}
+  .res-status-stay{background:var(--blue-light); color:var(--blue);}
+  .res-status-out{background:var(--gold-light); color:var(--gold);}
+  .res-status-warn{background:var(--gold-light); color:var(--gold);}
+  .res-meta{font-size:12.5px; color:var(--muted); margin-top:3px;}
+  .res-total{font-size:13px; color:var(--gold); font-weight:800; margin-top:3px;}
+  .res-notes{font-size:12.5px; color:var(--text); background:var(--green-light); border-radius:8px; padding:6px 9px; margin-top:6px; white-space:pre-wrap;}
 
-function mudarMes(dir) {
-  mesAtual += dir;
-  if (mesAtual > 11) { mesAtual = 0; anoAtual++; }
-  if (mesAtual < 0) { mesAtual = 11; anoAtual--; }
-  renderCalendario();
-  renderLista();
-}
-
-async function carregarReservas() {
-  try {
-    const res = await fetch(API_URL);
-    const data = await res.json();
-    if (data.success) {
-      reservas = data.reservas || [];
-      renderCalendario();
-      renderLista();
-    }
-  } catch (err) {
-    showToast('Erro ao carregar reservas: ' + err.message, true);
+  .overlay{
+    position:fixed; inset:0; background:rgba(23,59,46,.55); z-index:40;
+    display:flex; align-items:flex-end; justify-content:center;
+    opacity:0; pointer-events:none; transition:opacity .2s;
   }
-}
+  .overlay.center{align-items:center; padding:16px;}
+  .overlay.open{opacity:1; pointer-events:auto;}
 
-function renderLista() {
-  const lista = document.getElementById('listaReservas');
-  const mesStr = `${anoAtual}-${String(mesAtual+1).padStart(2,'0')}`;
-  const reservasMes = reservas.filter(r => r.checkIn && r.checkIn.startsWith(mesStr));
-
-  document.getElementById('totalReservas').textContent = `${reservasMes.length} reserva${reservasMes.length !== 1 ? 's' : ''}`;
-
-  if (reservasMes.length === 0) {
-    lista.innerHTML = '<p class="text-sm text-[var(--muted)] text-center py-4">Nenhuma reserva neste mês</p>';
-    return;
+  .sheet{
+    background:var(--card); width:100%; max-width:820px; border-radius:20px 20px 0 0;
+    max-height:80vh; display:flex; flex-direction:column;
+    transform:translateY(20px); transition:transform .2s; padding-bottom:env(safe-area-inset-bottom);
   }
-
-  lista.innerHTML = reservasMes.map(r => `
-    <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] hover:bg-[var(--luz-verde)] cursor-pointer transition" onclick="editarReserva('${r.id}')">
-      <div>
-        <p class="font-semibold text-sm">${r.guestName || 'Sem nome'}</p>
-        <p class="text-xs text-[var(--muted)]">${formatarData(r.checkIn)} → ${formatarData(r.checkOut)} · ${r.guests || 1} hóspede(s) · ${r.channel || 'outro'}</p>
-      </div>
-      <div class="text-right">
-        <p class="font-bold text-sm">R$ ${Number(r.total||0).toFixed(2)}</p>
-        <span class="text-xs px-2 py-0.5 rounded-full ${r.payStatus==='paid'?'bg-[var(--luz-verde)] text-[var(--verde-escuro)]':r.payStatus==='partial'?'bg-[var(--luz-dourada)] text-[#8a6d1b]':'bg-gray-100 text-gray-600'}">${r.payStatus==='paid'?'Pago':r.payStatus==='partial'?'Parcial':'Pendente'}</span>
-      </div>
-    </div>
-  `).join('');
-}
-
-function formatarData(d) {
-  if (!d) return '';
-  const parts = d.split('-');
-  return `${parts[2]}/${parts[1]}`;
-}
-
-function abrirModal(id) {
-  document.getElementById('modalOverlay').classList.remove('hidden');
-  document.getElementById('formReserva').reset();
-  document.getElementById('reservaId').value = '';
-  document.getElementById('modalTitulo').textContent = 'Nova Reserva';
-  document.getElementById('btnExcluir').classList.add('hidden');
-  if (!document.getElementById('checkIn').value) {
-    const hoje = new Date();
-    document.getElementById('checkIn').value = `${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,'0')}-${String(hoje.getDate()).padStart(2,'0')}`;
-  }
-}
-
-function fecharModal() {
-  document.getElementById('modalOverlay').classList.add('hidden');
-}
-
-function editarReserva(id) {
-  const r = reservas.find(x => x.id === id);
-  if (!r) return;
-  document.getElementById('modalOverlay').classList.remove('hidden');
-  document.getElementById('modalTitulo').textContent = 'Editar Reserva';
-  document.getElementById('reservaId').value = r.id;
-  document.getElementById('checkIn').value = r.checkIn || '';
-  document.getElementById('checkOut').value = r.checkOut || '';
-  document.getElementById('guestName').value = r.guestName || '';
-  document.getElementById('guests').value = r.guests || 1;
-  document.getElementById('channel').value = r.channel || 'outro';
-  document.getElementById('total').value = r.total || 0;
-  document.getElementById('payStatus').value = r.payStatus || 'pending';
-  document.getElementById('notes').value = r.notes || '';
-  document.getElementById('btnExcluir').classList.remove('hidden');
-}
-
-async function salvarReserva(e) {
-  e.preventDefault();
-  const id = document.getElementById('reservaId').value;
-  const nova = {
-    id: id || 'res_' + Date.now(),
-    guestName: document.getElementById('guestName').value.trim(),
-    checkIn: document.getElementById('checkIn').value,
-    checkOut: document.getElementById('checkOut').value,
-    guests: Number(document.getElementById('guests').value) || 1,
-    channel: document.getElementById('channel').value,
-    notes: document.getElementById('notes').value.trim(),
-    total: Number(document.getElementById('total').value) || 0,
-    payStatus: document.getElementById('payStatus').value,
-    paid: 0,
-    createdAt: id ? (reservas.find(r=>r.id===id)?.createdAt || new Date().toISOString()) : new Date().toISOString()
-  };
-
-  if (id) {
-    const idx = reservas.findIndex(r => r.id === id);
-    if (idx >= 0) reservas[idx] = nova;
-  } else {
-    reservas.push(nova);
-  }
-
-  renderCalendario();
-  renderLista();
-  fecharModal();
-  showToast('Reserva salva! Sincronizando...');
-
-  try {
-    await fetch(API_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'saveReservas', reservas })
-    });
-    showToast('✅ Reservas sincronizadas com a planilha!');
-  } catch (err) {
-    showToast('⚠️ Salvo localmente, mas erro ao sincronizar: ' + err.message, true);
-  }
-}
-
-async function excluirReserva() {
-  const id = document.getElementById('reservaId').value;
-  if (!id) return;
-  if (!confirm('Tem certeza que deseja excluir esta reserva?')) return;
-
-  reservas = reservas.filter(r => r.id !== id);
-  renderCalendario();
-  renderLista();
-  fecharModal();
-  showToast('Reserva excluída! Sincronizando...');
-
-  try {
-    await fetch(API_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'saveReservas', reservas })
-    });
-    showToast('✅ Sincronizado!');
-  } catch (err) {
-    showToast('⚠️ Erro ao sincronizar: ' + err.message, true);
-  }
-}
-
-function showToast(msg, erro) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.className = `fixed bottom-6 right-6 px-5 py-3 rounded-xl shadow-lg z-50 text-sm font-medium ${erro ? 'bg-[var(--vermelho)]' : 'bg-[var(--verde-escuro)]'} text-white`;
-  t.classList.remove('hidden');
-  setTimeout(() => t.classList.add('hidden'), 3000);
-}
-
-init();
-</script>
-</body>
-</html>
+  .overlay.open .sheet{transform:translateY(0);}
+  .sheet-head{display:flex; align-items:center; justify-content:space-between; padding:16px 18px 12px; border-bottom:1px solid var(--border); background:linear-gradient(135deg, var(--green-light), var(--gold-light));}
+  .sheet-head h3{margin:0;
