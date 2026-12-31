@@ -165,4 +165,774 @@
   }
   .overlay.open .sheet{transform:translateY(0);}
   .sheet-head{display:flex; align-items:center; justify-content:space-between; padding:16px 18px 12px; border-bottom:1px solid var(--border); background:linear-gradient(135deg, var(--green-light), var(--gold-light));}
-  .sheet-head h3{margin:0;
+  .sheet-head h3{margin:0; font-size:16px; text-transform:capitalize; color:var(--green-dark);}
+  .sheet-head .date-sub{font-size:12px; color:var(--muted); margin-top:2px; text-transform:none;}
+  .close-x{background:var(--green-light); border:none; width:32px; height:32px; border-radius:50%; font-size:16px; color:var(--green-dark); font-weight:800;}
+  .sheet-body{padding:12px 16px 16px; overflow-y:auto;}
+  .sheet-foot{padding:10px 16px 14px; border-top:1px solid var(--border);}
+
+  .empty-state{text-align:center; color:var(--muted); padding:24px 10px; font-size:15px; line-height:1.6;}
+  .empty-state span{font-size:13px;}
+
+  .modal{
+    background:var(--card); width:100%; max-width:520px; border-radius:18px; padding:20px;
+    max-height:92vh; overflow-y:auto; transform:translateY(10px); transition:transform .2s;
+    border-top:4px solid var(--gold);
+  }
+  .overlay.open .modal{transform:translateY(0);}
+  .modal h3{margin:0 0 16px; font-size:18px; color:var(--green-dark);}
+  .field{margin-bottom:12px;}
+  .field label{display:block; font-size:13px; font-weight:700; margin-bottom:5px; color:var(--green-dark);}
+  .field input,.field select,.field textarea{width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; font-size:15px;}
+  .field textarea{min-height:70px; resize:vertical;}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--gold); outline-offset:0; border-color:transparent;}
+  .form-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .form-error{color:var(--red); font-size:13px; margin-bottom:10px; font-weight:700; display:none; background:var(--red-light); padding:8px 10px; border-radius:8px;}
+  .modal-actions{display:flex; gap:8px; margin-top:6px;}
+  .modal-actions .btn{flex:1;}
+  .modal-actions .btn[data-action="delete"]{flex:0 0 auto;}
+
+  .price-preview{background:linear-gradient(135deg, var(--green-light), var(--blue-light)); border:1px solid var(--green); border-radius:10px; padding:10px 12px; margin-top:8px; font-size:13px; color:var(--green-dark);}
+  .price-preview .total{font-size:18px; font-weight:800; color:var(--gold); margin-top:4px;}
+
+  footer{margin-top:24px; text-align:center; font-size:12px; color:var(--muted); line-height:1.7;}
+
+  .loading{position:fixed; top:14px; right:14px; z-index:60; background:var(--gold); color:#fff; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.2); display:none;}
+  .loading.active{display:block;}
+  .sync-status{display:inline-block; margin-top:8px; font-size:12px; font-weight:700; color:var(--muted);}
+  .sync-status.ok{color:var(--green-dark);}
+  .sync-status.err{color:var(--red);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="app-header">
+    <div class="header-row">
+      <div class="logo-wrap">🌿</div>
+      <div class="brand">
+        <h1>Santê Cabana</h1>
+        <p class="subtitle">Calendário de Reservas</p>
+      </div>
+      <div style="flex:1;"></div>
+      <button class="btn btn-primary" data-action="add">+ Nova reserva</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="month-nav">
+        <button data-action="prev-month">&#8249;</button>
+        <div class="month-label" id="monthLabel"></div>
+        <button data-action="next-month">&#8250;</button>
+      </div>
+      <button class="btn btn-ghost btn-small" data-action="today">Hoje</button>
+      <div class="toolbar-right">
+        <button class="btn btn-ghost btn-small" data-action="export">Exportar</button>
+        <button class="btn btn-ghost btn-small" data-action="import">Importar</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabCal" data-action="view-cal">Calendário</button>
+      <button id="tabList" data-action="view-list">Reservas</button>
+      <button id="tabFin" data-action="view-fin">Financeiro</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="statPct">–</div><div class="lbl">Ocupação do mês</div></div>
+    <div class="stat"><div class="num" id="statNights">–</div><div class="lbl">Noites ocupadas</div></div>
+    <div class="stat"><div class="num" id="statRes">–</div><div class="lbl">Reservas no mês</div></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div id="calendarWrap">
+    <div class="weekdays">
+      <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+    </div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+    <footer>Toque em um dia para ver as reservas.</footer>
+  </div>
+
+  <div id="listWrap" class="hidden">
+    <input type="search" class="search-input" id="listSearch" placeholder="Buscar por nome, nº da reserva…">
+    <div class="list-view" id="listView"></div>
+  </div>
+
+  <div id="finWrap" class="hidden">
+    <div class="list-view" id="finView"></div>
+  </div>
+
+  <div style="text-align:center; margin-top:18px;">
+    <span id="syncStatus" class="sync-status"></span>
+  </div>
+</div>
+
+<div class="overlay" id="dayPanelOverlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h3 id="dayTitle"></h3>
+        <div class="date-sub" id="daySub"></div>
+      </div>
+      <button class="close-x" data-action="close-day">✕</button>
+    </div>
+    <div class="sheet-body" id="dayBody"></div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" style="width:100%;" data-action="add-here">+ Adicionar reserva nesta data</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay center" id="formModal">
+  <div class="modal">
+    <h3 id="formTitle">Nova reserva</h3>
+    <form id="resForm" novalidate>
+      <div class="form-error" id="formError"></div>
+      <div class="field">
+        <label>Nome do hóspede *</label>
+        <input id="fGuest" placeholder="Ex.: Ana Souza">
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Check-in *</label>
+          <input id="fCheckin" type="date">
+        </div>
+        <div class="field">
+          <label>Check-out *</label>
+          <input id="fCheckout" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Nº de hóspedes *</label>
+          <input id="fGuests" type="number" min="1">
+        </div>
+        <div class="field">
+          <label>Canal de origem *</label>
+          <select id="fChannel"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Status do pagamento</label>
+          <select id="fPayStatus">
+            <option value="pending">Pendente</option>
+            <option value="paid">Pago</option>
+            <option value="partial">Parcial</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Valor pago (R$)</label>
+          <input id="fPaid" type="number" min="0" step="0.01" placeholder="0,00">
+        </div>
+      </div>
+      <div class="field">
+        <label>Observações</label>
+        <textarea id="fNotes" placeholder="Ex.: pedido de chá, check-in tardio…"></textarea>
+      </div>
+      <div class="price-preview" id="pricePreview" style="display:none;">
+        <div><span id="ppNights">0</span> noite(s) × <span id="ppPrice">R$ 0</span></div>
+        <div class="total" id="ppTotal">Total: R$ 0</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger" id="btnDelete" data-action="delete" style="display:none;">Excluir</button>
+        <button type="button" class="btn btn-ghost" data-action="close-form">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="loading" id="loading">Sincronizando…</div>
+<input type="file" id="importFile" accept="application/json" style="display:none;">
+
+<script>
+(function(){
+  'use strict';
+
+  const API_URL = 'https://script.google.com/macros/s/AKfycbw1UAXPdDYmC_k82jQ0HRBgUp997ip_onysl9GVogYI2p9Vo5JTXxtdoy3HosWt1pHcXQ/exec';
+
+  const CHANNELS = {
+    booking: { label: 'Booking.com', color: '#003580' },
+    airbnb:  { label: 'Airbnb', color: '#ff5a5f' },
+    expedia: { label: 'Expedia', color: '#1a73e8' },
+    whatsapp:{ label: 'WhatsApp', color: '#128c7e' },
+    site:    { label: 'Site próprio', color: '#16a34a' },
+    outro:   { label: 'Outro', color: '#6b7280' }
+  };
+
+  const CABANA = { name: 'Santê Cabana', price: 450, capacity: 4 };
+
+  let reservas = [];
+  let hoje = new Date();
+  let viewYear = hoje.getFullYear();
+  let viewMonth = hoje.getMonth();
+  let view = 'calendario';
+  let selectedDate = null;
+  let editingId = null;
+  let activeChannels = {};
+  Object.keys(CHANNELS).forEach(k => { activeChannels[k] = true; });
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function iso(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function parseISO(s){ const p = s.split('-'); return new Date(Number(p[0]), Number(p[1])-1, Number(p[2])); }
+  function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+  function fmtDate(s){ if(!s) return ''; const p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function hexToRgba(hex, a){
+    hex = String(hex).replace('#','');
+    if(hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    return `rgba(${parseInt(hex.slice(0,2),16)},${parseInt(hex.slice(2,4),16)},${parseInt(hex.slice(4,6),16)},${a})`;
+  }
+  function fmtBRL(n){ return 'R$ ' + Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function diffDays(a, b){ return Math.round((parseISO(b) - parseISO(a)) / 86400000); }
+  function firstName(n){ const p = String(n).trim().split(' '); return p[0]; }
+  function $(id){ return document.getElementById(id); }
+
+  function resOnDate(r, dateStr){ return r.checkIn <= dateStr && dateStr < r.checkOut; }
+  function visibleReservas(){ return reservas.filter(r => activeChannels[r.channel || 'outro'] !== false); }
+
+  function resTotal(r){
+    const nights = diffDays(r.checkIn, r.checkOut);
+    return CABANA.price * nights;
+  }
+  function resPaid(r){ return Number(r.paid) || 0; }
+  function resBalance(r){ return resTotal(r) - resPaid(r); }
+
+  function checkCapacity(guests){
+    return guests > CABANA.capacity;
+  }
+
+  function setSyncStatus(msg, ok){
+    const el = $('syncStatus');
+    if(!el) return;
+    el.textContent = msg;
+    el.className = 'sync-status' + (ok === true ? ' ok' : (ok === false ? ' err' : ''));
+  }
+  function showLoading(active){
+    const el = $('loading');
+    if(el) el.classList.toggle('active', active);
+  }
+
+  function loadData(callback){
+    showLoading(true);
+    setSyncStatus('Carregando…', null);
+    fetch(API_URL + '?t=' + Date.now())
+      .then(r => r.json())
+      .then(data => {
+        showLoading(false);
+        if(data && data.success){
+          reservas = Array.isArray(data.reservas) ? data.reservas : [];
+          setSyncStatus('✓ Sincronizado', true);
+        } else {
+          setSyncStatus('✗ Erro ao carregar', false);
+        }
+        if(callback) callback();
+      })
+      .catch(err => {
+        showLoading(false);
+        setSyncStatus('⚠ Sem conexão', false);
+        console.error(err);
+        if(callback) callback();
+      });
+  }
+
+  function save(){
+    showLoading(true);
+    setSyncStatus('Salvando…', null);
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'saveReservas', reservas: reservas })
+    })
+    .then(r => r.json())
+    .then(data => {
+      showLoading(false);
+      if(data && data.success) setSyncStatus('✓ Salvo', true);
+      else setSyncStatus('✗ Erro ao salvar', false);
+    })
+    .catch(err => {
+      showLoading(false);
+      setSyncStatus('⚠ Erro de conexão', false);
+      console.error(err);
+    });
+  }
+
+  function render(){
+    renderHeader();
+    renderStats();
+    renderLegend();
+    $('tabCal').classList.toggle('active', view === 'calendario');
+    $('tabList').classList.toggle('active', view === 'lista');
+    $('tabFin').classList.toggle('active', view === 'financas');
+    $('calendarWrap').classList.toggle('hidden', view !== 'calendario');
+    $('listWrap').classList.toggle('hidden', view !== 'lista');
+    $('finWrap').classList.toggle('hidden', view !== 'financas');
+    if(view === 'lista') renderList();
+    else if(view === 'financas') renderFinanceiro();
+    else renderCalendar();
+    if(selectedDate) renderDayPanel();
+  }
+
+  function renderHeader(){
+    const d = new Date(viewYear, viewMonth, 1);
+    $('monthLabel').textContent = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  }
+
+  function renderStats(){
+    const list = visibleReservas();
+    const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+    const occupied = {};
+    let inMonth = 0;
+    list.forEach(r => {
+      const overlap = r.checkIn < iso(new Date(viewYear, viewMonth+1, 1)) && r.checkOut > iso(new Date(viewYear, viewMonth, 1));
+      if(overlap) inMonth++;
+      for(let d=1; d<=daysInMonth; d++){
+        const ds = iso(new Date(viewYear, viewMonth, d));
+        if(resOnDate(r, ds)) occupied[ds] = true;
+      }
+    });
+    const occNights = Object.keys(occupied).length;
+    $('statPct').textContent = Math.round(occNights / daysInMonth * 100) + '%';
+    $('statNights').textContent = occNights + ' / ' + daysInMonth;
+    $('statRes').textContent = inMonth;
+  }
+
+  function renderLegend(){
+    let html = '';
+    Object.keys(CHANNELS).forEach(k => {
+      const v = CHANNELS[k];
+      const active = activeChannels[k];
+      const count = reservas.filter(r => r.channel === k).length;
+      html += `<button class="chip${active ? '' : ' chip-off'}" data-action="toggle-channel" data-channel="${k}" title="Clique para filtrar">` +
+        `<span class="chip-dot" style="background:${v.color}"></span>${v.label}` +
+        `<span class="chip-count">${count}</span></button>`;
+    });
+    $('legend').innerHTML = html;
+  }
+
+  function reservationsOnDate(dateStr){
+    return visibleReservas().filter(r => resOnDate(r, dateStr));
+  }
+  function channelsOnDate(dateStr){
+    const set = [];
+    visibleReservas().forEach(r => {
+      if((r.checkIn <= dateStr && dateStr < r.checkOut) || r.checkOut === dateStr){
+        const k = r.channel || 'outro';
+        if(set.indexOf(k) === -1) set.push(k);
+      }
+    });
+    return set;
+  }
+
+  function renderCalendar(){
+    const grid = $('calendarGrid');
+    const first = new Date(viewYear, viewMonth, 1).getDay();
+    const days = new Date(viewYear, viewMonth+1, 0).getDate();
+    const todayStr = iso(new Date());
+    let html = '';
+    for(let i=0; i<first; i++) html += '<div class="cell empty"></div>';
+    for(let d=1; d<=days; d++){
+      const dateStr = iso(new Date(viewYear, viewMonth, d));
+      const occupied = reservationsOnDate(dateStr);
+      const checkIns = visibleReservas().filter(r => r.checkIn === dateStr);
+      const checkOuts = visibleReservas().filter(r => r.checkOut === dateStr);
+      const isOccupied = occupied.length > 0;
+      const isToday = dateStr === todayStr;
+      const isSelected = dateStr === selectedDate;
+
+      let cls = 'cell';
+      if(isOccupied) cls += ' occupied';
+      if(!isOccupied && checkOuts.length) cls += ' out-only';
+      if(isSelected) cls += ' selected';
+
+      let style = '';
+      if(isOccupied){
+        const ch0 = CHANNELS[occupied[0].channel] || CHANNELS.outro;
+        style = `background:${hexToRgba(ch0.color, 0.14)};`;
+      }
+
+      let markers = '';
+      if(checkIns.length) markers += '<span class="marker in">IN</span>';
+      if(checkOuts.length) markers += '<span class="marker out">OUT</span>';
+
+      let dots = '';
+      channelsOnDate(dateStr).slice(0,3).forEach(k => {
+        const cv = CHANNELS[k] || CHANNELS.outro;
+        dots += `<span class="dot" style="background:${cv.color}"></span>`;
+      });
+
+      let namesHtml = '';
+      if(isOccupied){
+        const n = firstName(occupied[0].guestName);
+        const extra = occupied.length > 1 ? ` +${occupied.length - 1}` : '';
+        namesHtml = `<div class="cell-names">${escapeHTML(n)}${extra}</div>`;
+      }
+
+      html += `<button class="${cls}" data-action="day" data-date="${dateStr}" style="${style}">` +
+        `<div class="cell-top"><span class="daynum${isToday ? ' today' : ''}">${d}</span>` +
+        `<span class="markers">${markers}</span></div>` +
+        `<div class="cell-bottom"><div class="dots">${dots}</div>${namesHtml}</div>` +
+        `</button>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function renderList(){
+    const box = $('listView');
+    const q = ($('listSearch').value || '').toLowerCase().trim();
+    const todayStr = iso(new Date());
+    const list = visibleReservas().filter(r => {
+      if(!q) return true;
+      return String(r.guestName || '').toLowerCase().indexOf(q) !== -1 ||
+             String(r.reservationNumber || '').toLowerCase().indexOf(q) !== -1;
+    }).sort((a,b) => a.checkIn < b.checkIn ? -1 : 1);
+
+    if(list.length === 0){
+      box.innerHTML = '<div class="empty-state">Nenhuma reserva encontrada.<br><span>Clique em "+ Nova reserva" para começar.</span></div>';
+      return;
+    }
+    box.innerHTML = list.map(r => {
+      const ch = CHANNELS[r.channel] || CHANNELS.outro;
+      const past = r.checkOut < todayStr;
+      const payStatus = r.payStatus || 'pending';
+      const total = resTotal(r);
+      const paid = resPaid(r);
+      const balance = resBalance(r);
+      return `<button class="list-item${past ? ' past' : ''}" data-action="edit" data-id="${r.id}">` +
+        `<span class="res-dot" style="background:${ch.color}"></span>` +
+        `<div class="info">` +
+          `<div class="name">${escapeHTML(r.guestName)}</div>` +
+          `<div class="meta">${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)} · ${ch.label} · ${r.guests} hóspede(s)</div>` +
+          `<div class="meta">Total: ${fmtBRL(total)}</div>` +
+          `<span class="pay-badge pay-${payStatus}">${payStatus === 'paid' ? '✓ Pago' : payStatus === 'partial' ? '⚠ Parcial' : '⏳ Pendente'}</span>` +
+          (paid > 0 ? `<div class="meta">Pago: ${fmtBRL(paid)} · Falta: ${fmtBRL(balance)}</div>` : '') +
+        `</div></button>`;
+    }).join('');
+  }
+
+  function renderFinanceiro(){
+    const box = $('finView');
+    const list = visibleReservas().filter(r => r.checkOut >= iso(new Date()));
+    const total = list.reduce((s,r) => s + resTotal(r), 0);
+    const pago = list.reduce((s,r) => s + resPaid(r), 0);
+    const pendente = total - pago;
+    const semPagar = list.filter(r => (r.payStatus || 'pending') !== 'paid');
+
+    box.innerHTML = `
+      <div class="stats">
+        <div class="stat"><div class="num">${fmtBRL(total)}</div><div class="lbl">Total a receber</div></div>
+        <div class="stat"><div class="num">${fmtBRL(pago)}</div><div class="lbl">Total pago</div></div>
+        <div class="stat"><div class="num" style="color:var(--red)">${fmtBRL(pendente)}</div><div class="lbl">Em aberto</div></div>
+      </div>
+      <div style="margin-top:12px;">
+        <h3 style="font-size:15px; color:var(--green-dark); margin:0 0 10px;">Pendências de pagamento</h3>
+      </div>`;
+
+    if(semPagar.length === 0){
+      box.innerHTML += '<div class="empty-state">✓ Nenhuma pendência de pagamento.</div>';
+    } else {
+      box.innerHTML += semPagar.map(r => {
+        const totalR = resTotal(r);
+        const paidR = resPaid(r);
+        const falta = totalR - paidR;
+        return `<div class="res-item">
+          <span class="res-dot" style="background:${(CHANNELS[r.channel] || CHANNELS.outro).color}"></span>
+          <div class="res-info">
+            <div class="res-top"><span class="res-name">${escapeHTML(r.guestName)}</span>
+            <span class="pay-badge pay-${r.payStatus || 'pending'}">${(r.payStatus || 'pending') === 'paid' ? '✓ Pago' : (r.payStatus || 'pending') === 'partial' ? '⚠ Parcial' : '⏳ Pendente'}</span></div>
+            <div class="res-meta">${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)}</div>
+            <div class="res-meta">Total: ${fmtBRL(totalR)} · Pago: ${fmtBRL(paidR)}</div>
+            <div class="res-total">Falta pagar: ${fmtBRL(falta)}</div>
+          </div>
+          <button class="btn btn-ghost btn-small" data-action="edit" data-id="${r.id}">Editar</button>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function renderDayPanel(){
+    if(!selectedDate) return;
+    const d = parseISO(selectedDate);
+    $('dayTitle').textContent = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const list = visibleReservas().filter(r => r.checkIn <= selectedDate && selectedDate <= r.checkOut);
+    const guests = reservationsOnDate(selectedDate).reduce((s,r) => s + (Number(r.guests) || 0), 0);
+    $('daySub').textContent = guests > 0 ? `${guests} hóspede(s) no dia · ${list.length} reserva(s)` : '';
+    const body = $('dayBody');
+    if(list.length === 0){
+      body.innerHTML = '<div class="empty-state">Dia livre<br><span>Sem reservas nesta data.</span></div>';
+    } else {
+      body.innerHTML = list.map(r => {
+        const ch = CHANNELS[r.channel] || CHANNELS.outro;
+        let status, cls;
+        if(r.checkIn === selectedDate && r.checkOut === selectedDate){ status = 'Entrada/Saída'; cls = 'warn'; }
+        else if(r.checkIn === selectedDate){ status = 'Chegada'; cls = 'in'; }
+        else if(r.checkOut === selectedDate){ status = 'Saída'; cls = 'out'; }
+        else { status = 'Hospedado'; cls = 'stay'; }
+        const payStatus = r.payStatus || 'pending';
+        const falta = resBalance(r);
+        return `<button class="res-item" data-action="edit" data-id="${r.id}">` +
+          `<span class="res-dot" style="background:${ch.color}"></span>` +
+          `<div class="res-info">` +
+            `<div class="res-top"><span class="res-name">${escapeHTML(r.guestName)}</span>` +
+            `<span class="res-status res-status-${cls}">${status}</span></div>` +
+            `<div class="res-meta">${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)} · ${ch.label} · ${r.guests} hóspede(s)</div>` +
+            `<div class="res-total">${fmtBRL(resTotal(r))}</div>` +
+            `<span class="pay-badge pay-${payStatus}">${payStatus === 'paid' ? '✓ Pago' : payStatus === 'partial' ? '⚠ Parcial' : '⏳ Pendente'}</span>` +
+            (payStatus !== 'paid' ? `<div class="res-meta" style="color:var(--red); font-weight:700;">Falta: ${fmtBRL(falta)}</div>` : '') +
+            (r.notes ? `<div class="res-notes">${escapeHTML(r.notes)}</div>` : '') +
+          `</div></button>`;
+      }).join('');
+    }
+  }
+
+  function changeMonth(delta){
+    viewMonth += delta;
+    if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+    if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+    render();
+  }
+  function goToday(){
+    const n = new Date();
+    viewYear = n.getFullYear(); viewMonth = n.getMonth();
+    render();
+  }
+  function openDay(dateStr){
+    selectedDate = dateStr;
+    $('dayPanelOverlay').classList.add('open');
+    renderDayPanel();
+  }
+  function closeDay(){
+    selectedDate = null;
+    $('dayPanelOverlay').classList.remove('open');
+    render();
+  }
+  function setView(v){ view = v; render(); }
+  function toggleChannel(k){
+    activeChannels[k] = !activeChannels[k];
+    render();
+  }
+
+  function openForm(id, presetDate){
+    editingId = id || null;
+    const f = $('resForm');
+    f.reset();
+    $('formError').style.display = 'none';
+    $('formTitle').textContent = id ? 'Editar reserva' : 'Nova reserva';
+    $('btnDelete').style.display = id ? 'inline-flex' : 'none';
+    $('pricePreview').style.display = 'none';
+
+    if(id){
+      let r = null;
+      for(let i=0;i<reservas.length;i++){ if(reservas[i].id === id){ r = reservas[i]; break; } }
+      if(r){
+        $('fGuest').value = r.guestName;
+        $('fCheckin').value = r.checkIn;
+        $('fCheckout').value = r.checkOut;
+        $('fGuests').value = r.guests;
+        $('fChannel').value = r.channel;
+        $('fPayStatus').value = r.payStatus || 'pending';
+        $('fPaid').value = r.paid || '';
+        $('fNotes').value = r.notes || '';
+        updatePricePreview();
+      }
+    } else if(presetDate){
+      $('fCheckin').value = presetDate;
+      $('fCheckout').value = iso(addDays(parseISO(presetDate), 1));
+      $('fChannel').value = 'site';
+    } else {
+      $('fChannel').value = 'site';
+    }
+    $('formModal').classList.add('open');
+  }
+
+  function updatePricePreview(){
+    const checkIn = $('fCheckin').value;
+    const checkOut = $('fCheckout').value;
+    const preview = $('pricePreview');
+    if(!checkIn || !checkOut || checkOut <= checkIn){
+      preview.style.display = 'none';
+      return;
+    }
+    const nights = diffDays(checkIn, checkOut);
+    const total = CABANA.price * nights;
+    $('ppNights').textContent = nights;
+    $('ppPrice').textContent = fmtBRL(CABANA.price);
+    $('ppTotal').textContent = 'Total: ' + fmtBRL(total);
+    preview.style.display = 'block';
+  }
+
+  function showFormError(msg){
+    const e = $('formError');
+    e.textContent = msg;
+    e.style.display = 'block';
+  }
+
+  function findOverlap(checkIn, checkOut, excludeId){
+    for(let i=0;i<reservas.length;i++){
+      const r = reservas[i];
+      if(r.id === excludeId) continue;
+      if(r.checkIn < checkOut && r.checkOut > checkIn) return r;
+    }
+    return null;
+  }
+
+  function saveForm(ev){
+    ev.preventDefault();
+    const guest = $('fGuest').value.trim();
+    const checkIn = $('fCheckin').value;
+    const checkOut = $('fCheckout').value;
+    const guests = parseInt($('fGuests').value, 10);
+    const channel = $('fChannel').value;
+    const payStatus = $('fPayStatus').value;
+    const paid = parseFloat($('fPaid').value) || 0;
+    const notes = $('fNotes').value.trim();
+
+    if(!guest){ showFormError('Informe o nome do hóspede.'); return; }
+    if(!checkIn || !checkOut){ showFormError('Informe as datas de check-in e check-out.'); return; }
+    if(checkOut <= checkIn){ showFormError('A data de check-out deve ser depois do check-in.'); return; }
+    if(!guests || guests < 1){ showFormError('Informe um número válido de hóspedes.'); return; }
+
+    if(checkCapacity(guests)){
+      const continuar = confirm(
+        `⚠️ Capacidade excedida!\n\nA ${CABANA.name} comporta até ${CABANA.capacity} hóspede(s), ` +
+        `mas você registrou ${guests}.\n\nDeseja salvar mesmo assim?`
+      );
+      if(!continuar) return;
+    }
+
+    const overlap = findOverlap(checkIn, checkOut, editingId);
+    if(overlap){
+      const continuar = confirm(
+        `⚠️ Conflito de datas!\n\nJá existe reserva de "${overlap.guestName}" (` +
+        `${fmtDate(overlap.checkIn)} → ${fmtDate(overlap.checkOut)}) para este período.\n\n` +
+        `Deseja salvar mesmo assim?`
+      );
+      if(!continuar) return;
+    }
+
+    const total = resTotal({ checkIn: checkIn, checkOut: checkOut });
+    if(payStatus === 'pending' && paid > 0){ showFormError('Status é "Pendente" mas você informou valor pago. Defina como "Pago" ou "Parcial".'); return; }
+    if(payStatus === 'paid' && paid < total){
+      const ok = confirm(`O status é "Pago" mas o valor pago (${fmtBRL(paid)}) é menor que o total (${fmtBRL(total)}). Salvar como parcial?`);
+      if(!ok) return;
+      payStatus = 'partial';
+    }
+
+    const dados = {
+      guestName: guest, checkIn: checkIn, checkOut: checkOut,
+      guests: guests, channel: channel, notes: notes,
+      payStatus: payStatus, paid: paid, total: total
+    };
+
+    if(editingId){
+      for(let i=0;i<reservas.length;i++){
+        if(reservas[i].id === editingId){
+          reservas[i] = Object.assign({}, reservas[i], dados);
+          break;
+        }
+      }
+    } else {
+      reservas.push(Object.assign({
+        id: 'r' + Date.now() + Math.random().toString(36).slice(2,7),
+        createdAt: new Date().toISOString()
+      }, dados));
+    }
+    save();
+    $('formModal').classList.remove('open');
+    render();
+  }
+
+  function deleteReserva(id){
+    let r = null;
+    for(let i=0;i<reservas.length;i++){ if(reservas[i].id === id){ r = reservas[i]; break; } }
+    if(!r) return;
+    if(!confirm(`Excluir a reserva de "${r.guestName}" (${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)})?`)) return;
+    reservas = reservas.filter(x => x.id !== id);
+    save();
+    $('formModal').classList.remove('open');
+    render();
+  }
+
+  function exportData(){
+    const blob = new Blob([JSON.stringify({ reservas: reservas, cabana: CABANA }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sante_cabana_reservas_${iso(new Date())}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importHandler(ev){
+    const file = ev.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(){
+      try {
+        const dados = JSON.parse(reader.result);
+        if(!dados || !Array.isArray(dados.reservas)){ throw new Error('inválido'); }
+        if(confirm(`Substituir os dados atuais pelos importados (${dados.reservas.length} reserva(s))?`)){
+          reservas = dados.reservas;
+          save();
+          render();
+        }
+      } catch(err){
+        alert('Arquivo inválido. Selecione um backup .json exportado por este calendário.');
+      }
+    };
+    reader.readAsText(file);
+    ev.target.value = '';
+  }
+
+  document.addEventListener('click', function(e){
+    if(e.target.classList && e.target.classList.contains('overlay')){
+      e.target.classList.remove('open');
+      if(e.target.id === 'dayPanelOverlay'){ selectedDate = null; render(); }
+      return;
+    }
+    const el = e.target.closest ? e.target.closest('[data-action]') : null;
+    if(!el) return;
+    const action = el.getAttribute('data-action');
+    const id = el.getAttribute('data-id');
+
+    switch(action){
+      case 'prev-month': changeMonth(-1); break;
+      case 'next-month': changeMonth(1); break;
+      case 'today': goToday(); break;
+      case 'view-cal': setView('calendario'); break;
+      case 'view-list': setView('lista'); break;
+      case 'view-fin': setView('financas'); break;
+      case 'toggle-channel': toggleChannel(el.getAttribute('data-channel')); break;
+      case 'day': openDay(el.getAttribute('data-date')); break;
+      case 'close-day': closeDay(); break;
+      case 'add': openForm(null, null); break;
+      case 'add-here': openForm(null, selectedDate); break;
+      case 'edit': openForm(id); break;
+      case 'delete': deleteReserva(id || editingId); break;
+      case 'close-form': $('formModal').classList.remove('open'); break;
+      case 'export': exportData(); break;
+      case 'import': $('importFile').click(); break;
+    }
+  });
+
+  $('resForm').addEventListener('submit', saveForm);
+  $('importFile').addEventListener('change', importHandler);
+  $('listSearch').addEventListener('input', renderList);
+
+  ['fCheckin','fCheckout'].forEach(id => {
+    $(id).addEventListener('input', updatePricePreview);
+    $(id).addEventListener('change', updatePricePreview);
+  });
+
+  $('fChannel').innerHTML = Object.keys(CHANNELS).map(k => {
+    return `<option value="${k}">${CHANNELS[k].label}</option>`;
+  }).join('');
+
+  render();
+  loadData(() => { render(); });
+})();
+</script>
+</body>
+</html>
